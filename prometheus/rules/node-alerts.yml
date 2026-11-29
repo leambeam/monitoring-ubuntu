@@ -47,6 +47,7 @@ groups:
       - alert: NodeExporterTargetDown
         expr: up{job="node"} == 0
         for: 5m
+        keep_firing_for: 5m
         labels:
           severity: page
           node: "{{ $labels.instance }}"
