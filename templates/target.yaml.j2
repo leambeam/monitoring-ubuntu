@@ -10,7 +10,7 @@ users:
   shell: /usr/sbin/nologin
 
 packages:
-- apt: [avahi-daemon]
+- apt: [avahi-daemon, stress-ng]
 
 write_files:
 - path: /etc/systemd/system/node_exporter.service
@@ -20,6 +20,15 @@ write_files:
 - path: /scripts/install-prom.sh
   content: |
 {{ read("scripts/install-prom.sh") | indent(4, true) }}
+
+- path: /scripts/stress-test.sh
+  permissions: '0755'
+  content: |
+{{ read("scripts/stress-test.sh") | indent(4, true) }}
+
+- path: /etc/systemd/system/stress_test.service
+  content: |
+{{ read("node_exporter/stress_test.service") | indent(4, true) }}
 
 - path: /etc/chrony/conf.d/makestep.conf
   content: |
@@ -37,8 +46,17 @@ write_files:
   owner: ubuntu:ubuntu
   defer: true
 
+# mac-like mapping to move by word with alt+left/right arrow
+- path: /home/ubuntu/.nanorc
+  owner: ubuntu:ubuntu
+  defer: true
+  content: |
+    bind M-B prevword main
+    bind M-F nextword main
+
 runcmd:
 - [systemctl, enable, --now, avahi-daemon]
 - [sh, /scripts/install-prom.sh, 1.12.1, arm64, node_exporter]
 - [systemctl, daemon-reload]
 - [systemctl, enable, --now, node_exporter]
+- [systemctl, start, stress_test]

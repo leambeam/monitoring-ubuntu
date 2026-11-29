@@ -106,6 +106,14 @@ write_files:
   owner: ubuntu:ubuntu
   defer: true
 
+# mac-like mapping to move by word with alt+left/right arrow
+- path: /home/ubuntu/.nanorc
+  owner: ubuntu:ubuntu
+  defer: true
+  content: |
+    bind M-B prevword main
+    bind M-F nextword main
+
 # Dracut hijacks network configuration with its default config on newer ubuntu images
 # This is a workaround, and it should be removed once the bug is resolved
 # https://discourse.ubuntu.com/t/server-installation-creates-conflicting-dracut-and-netplan-networking-configuration/87238
