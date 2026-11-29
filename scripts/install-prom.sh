@@ -1,9 +1,10 @@
 #!/usr/bin/env sh
-# Install prometheus tools
-# usage: ./install-prom.sh VERSION ARCH TOOL; run with sudo/as root
+#
+# Install prometheus tools.
+# usage: install-prom VERSION ARCH TOOL; run with sudo/as root
 set -eu
 
-usage="usage: ./install-prom.sh VERSION ARCH TOOL"
+usage="usage: $0 VERSION ARCH TOOL"
 VERSION=${1:?${usage}}
 ARCH=${2:?${usage}}
 TOOL=${3:?${usage}}

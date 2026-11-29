@@ -1,10 +1,11 @@
 #!/usr/bin/env sh
-# Install grafana
-# usage: ./install-grafana.sh VERSION BUILD ARCH; run with sudo/as root
+#
+# Install grafana.
+# usage: install-grafana VERSION BUILD ARCH; run with sudo/as root
 
 set -eu
 
-usage="usage: ./install-grafana.sh VERSION BUILD ARCH"
+usage="usage: $0 VERSION BUILD ARCH"
 VERSION=${1:?${usage}}
 BUILD=${2:?${usage}}
 ARCH=${3:?${usage}}

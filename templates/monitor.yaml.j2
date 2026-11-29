@@ -56,11 +56,13 @@ write_files:
   content: |
 {{ read ("alertmanager/templates/telegram.tmpl") | indent(4, true) }}
 
-- path: /scripts/install-prom.sh
+- path: /usr/local/sbin/install-prom
+  permissions: '0755'
   content: |
 {{ read("scripts/install-prom.sh") | indent(4, true) }}
 
-- path: /scripts/install-grafana.sh
+- path: /usr/local/sbin/install-grafana
+  permissions: '0755'
   content: |
 {{ read("scripts/install-grafana.sh") | indent(4, true) }}
 
@@ -125,9 +127,9 @@ bootcmd:
 runcmd:
 - [systemctl, restart, systemd-resolved]
 - [networkctl, reload]
-- [sh, /scripts/install-prom.sh, 3.15.1, arm64, prometheus]
-- [sh, /scripts/install-prom.sh, 0.35.0, arm64, alertmanager]
-- sh /scripts/install-grafana.sh 13.3.0 40412481033 arm64
+- [/usr/local/sbin/install-prom, 3.15.1, arm64, prometheus]
+- [/usr/local/sbin/install-prom, 0.35.0, arm64, alertmanager]
+- /usr/local/sbin/install-grafana 13.3.0 40412481033 arm64
 - install -d -o grafana -g grafana -m 0755 /var/lib/grafana/dashboards
 - [wget, -q, -O, /var/lib/grafana/dashboards/node-exporter-full.json, https://grafana.com/api/dashboards/1860/revisions/46/download]
 - [systemctl, daemon-reload]

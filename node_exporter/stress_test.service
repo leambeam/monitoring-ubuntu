@@ -6,4 +6,4 @@ After=node_exporter.service
 [Service]
 Type=exec
 User=ubuntu
-ExecStart=/scripts/stress-test.sh --cpu --memory --disk
+ExecStart=/usr/local/bin/stress-test --cpu --memory --disk
