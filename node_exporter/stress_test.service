@@ -1,0 +1,9 @@
+[Unit]
+Description=Load CPU, memory, and disk to trigger Prometheus alerts
+Requires=node_exporter.service
+After=node_exporter.service
+
+[Service]
+Type=exec
+User=ubuntu
+ExecStart=/scripts/stress-test.sh --cpu --memory --disk
