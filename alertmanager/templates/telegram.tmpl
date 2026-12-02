@@ -1,4 +1,12 @@
+{{ define "grafana.url" -}}
+{{- $grafanaScheme := "http" -}}
+{{- $grafanaPort := "3000" -}}
+{{- $dashboardUID := "rYdddlPWk" -}}
+{{- $grafanaRefresh := "30s" -}}
+{{ $grafanaScheme }}://{{ .GeneratorURL | reReplaceAll "^https?://" "" | reReplaceAll ":[0-9]+.*$" "" }}:{{ $grafanaPort }}/d/{{ $dashboardUID }}/node-exporter-full?from=now-30m&amp;to=now&amp;timezone=browser&amp;var-ds_prometheus=prometheus&amp;var-job=node&amp;var-nodename={{ .Labels.instance | reReplaceAll ":[0-9]+$" "" | reReplaceAll "\\..*$" "" }}&amp;var-node={{ .Labels.instance }}&amp;refresh={{ $grafanaRefresh }}
+{{- end }}
 {{ define "telegram.message" }}
+{{- $timeFmt := "15:04:05 02.01.2006" -}}
 {{- if eq .Status "firing" }}🚨 <b>FIRING</b>{{ else }}✅ <b>RESOLVED</b>{{ end }}
 {{ range .Alerts }}
 <b>{{ .Labels.alertname }}</b>
@@ -8,10 +16,11 @@
 {{- end }}
 
 <b>Host:</b> <code>{{ .Labels.instance }}</code>
-<b>Since:</b> {{ .StartsAt | tz "Local" | date "15:04:05 02.01.2006" }}
+<b>Since:</b> {{ .StartsAt | tz "Local" | date $timeFmt }}
 {{- if eq .Status "resolved" }}
-<b>Resolved:</b> {{ .EndsAt | tz "Local" | date "15:04:05 02.01.2006"}}
+<b>Resolved:</b> {{ .EndsAt | tz "Local" | date $timeFmt }}
 {{- end }}
 <a href="{{ .GeneratorURL }}">Open in Prometheus</a>
+<a href="{{ template "grafana.url" . }}">Open in Grafana</a>
 {{ end }}
 {{ end }}
