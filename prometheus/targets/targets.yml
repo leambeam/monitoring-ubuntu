@@ -1,0 +1,1 @@
+- targets: ["target-1.local:9100", "target-2.local:9100"]

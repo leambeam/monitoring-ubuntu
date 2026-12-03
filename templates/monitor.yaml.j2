@@ -13,6 +13,9 @@ users:
   no_create_home: true
   shell: /usr/sbin/nologin
 
+packages:
+- apt: [tree]
+
 write_files:
 - path: /etc/systemd/system/prometheus.service
   content: |
@@ -28,6 +31,10 @@ write_files:
 - path: /etc/prometheus/rules/node-alerts.yml
   content: |
 {{ read("prometheus/rules/node-alerts.yml") | indent(4, true) }}
+
+- path: /etc/prometheus/targets/targets.yml
+  content: |
+{{ read("prometheus/targets/targets.yml") | indent(4, true) }}
 
 - path: /etc/systemd/system/alertmanager.service
   content: |

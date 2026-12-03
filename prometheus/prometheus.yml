@@ -3,8 +3,9 @@ global:
 
 scrape_configs:
   - job_name: node
-    static_configs:
-      - targets: ["target-1.local:9100", "target-2.local:9100"]
+    file_sd_configs:
+      - files: [/etc/prometheus/targets/*.yml]
+        refresh_interval: 1m
 
 rule_files:
   - /etc/prometheus/rules/node-alerts.yml
