@@ -3,3 +3,10 @@ build/
 .DS_Store
 .venv
 .env.tg
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
