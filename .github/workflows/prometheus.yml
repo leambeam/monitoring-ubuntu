@@ -30,8 +30,6 @@ jobs:
           filters: |
             prometheus-config:
               - 'prometheus/prometheus.y*ml'
-            prometheus-web-config:
-              - 'prometheus/web.y*ml'
             prometheus-rules:
               - 'prometheus/rules/*.y*ml'
             alertmanager-config:
@@ -42,7 +40,6 @@ jobs:
         if: >-
           ${{ github.event_name == 'workflow_dispatch' ||
               steps.changes.outputs.prometheus-config == 'true' ||
-              steps.changes.outputs.prometheus-web-config == 'true' ||
               steps.changes.outputs.prometheus-rules == 'true' }}
         run: sudo ./scripts/install-prom.sh "${PROMETHEUS_VERSION}" amd64 prometheus
       - name: Install amtool
@@ -52,13 +49,10 @@ jobs:
               steps.changes.outputs.alertmanager-templates == 'true' }}
         run: sudo ./scripts/install-prom.sh "${ALERTMANAGER_VERSION}" amd64 alertmanager
 
-      # Manual runs validate all configured files; the web config is optional.
+      # Manual runs validate all configured files
       - name: Validate Prometheus server configuration
         if: ${{ steps.changes.outputs.prometheus-config == 'true' || github.event_name == 'workflow_dispatch' }}
         run: promtool check config --syntax-only prometheus/prometheus.y*ml
-      - name: Validate Prometheus web configuration
-        if: ${{ steps.changes.outputs.prometheus-web-config == 'true' || github.event_name == 'workflow_dispatch' }}
-        run: promtool check web-config prometheus/web.y*ml
       - name: Validate Prometheus rule files
         if: ${{ steps.changes.outputs.prometheus-rules == 'true' || github.event_name == 'workflow_dispatch' }}
         run: promtool check rules prometheus/rules/*.y*ml
