@@ -1,8 +1,11 @@
 refs/
 build/
 .DS_Store
-.venv
 .env.tg
+certs/
+
+# Python
+.venv/
 __pycache__/
 *.py[cod]
 *.egg-info/
