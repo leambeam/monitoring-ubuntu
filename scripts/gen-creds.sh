@@ -45,7 +45,7 @@ gen_root_ca() {
 			-addext basicConstraints=critical,CA:true \
 			-addext keyUsage=critical,keyCertSign,cRLSign \
 			-addext subjectKeyIdentifier=hash
-		openssl x509 -in "$ca_dir/ca.crt" -noout -text | grep -q 'CA:TRUE' || die "the new root certificate is not a CA"
+		grep -q 'CA:TRUE' < <(openssl x509 -in "$ca_dir/ca.crt" -noout -text) || die "the new root certificate is not a CA"
 		expires=$(openssl x509 -in "$ca_dir/ca.crt" -noout -enddate)
 		echo "created root CA, valid until ${expires#notAfter=}"
 	fi
