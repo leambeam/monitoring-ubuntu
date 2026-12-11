@@ -4,4 +4,4 @@ tls_server_config:
   client_auth_type: RequireAndVerifyClientCert
   client_ca_file: /etc/node_exporter/certs/ca.crt
 basic_auth_users:
-  node-exporter: "<bcrypt_hash>"
+  admin: "<bcrypt_hash>"
