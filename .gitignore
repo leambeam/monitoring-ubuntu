@@ -3,6 +3,7 @@ build/
 .DS_Store
 .env.tg
 certs/
+*web.yml
 
 # Python
 .venv/
