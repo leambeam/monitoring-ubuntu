@@ -23,10 +23,6 @@ die() {
 	exit 1
 }
 
-deps() {
-	command -v openssl >/dev/null || die "openssl not found"
-}
-
 # Root CA. Created once. Its key never leaves the host.
 gen_root_ca() {
 	local expires
@@ -85,7 +81,7 @@ main() {
 	umask 077
 
 	mkdir -p "$ca_dir" "$secrets_dir"
-	deps
+	command -v openssl >/dev/null || die "openssl not found"
 	gen_root_ca
 	gen_pass
 }
