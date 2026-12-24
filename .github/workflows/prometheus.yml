@@ -1,4 +1,4 @@
-name: Prometheus and Alertmanager configuration validation
+name: Prometheus, Alertmanager, and Node Exporter configuration validation
 on:
   push:
     paths:
@@ -7,6 +7,8 @@ on:
       - "alertmanager/**/*.yml"
       - "alertmanager/**/*.yaml"
       - "alertmanager/templates/telegram.tmpl"
+      - "node_exporter/**/*.yml"
+      - "node_exporter/**/*.yaml"
   workflow_dispatch:
 
 jobs:
@@ -32,6 +34,8 @@ jobs:
               - 'prometheus/prometheus.y*ml'
             prometheus-rules:
               - 'prometheus/rules/*.y*ml'
+            web-configs:
+              - '*/*-web.yml'
             alertmanager-config:
               - 'alertmanager/alertmanager.y*ml'
             alertmanager-templates:
@@ -40,7 +44,8 @@ jobs:
         if: >-
           ${{ github.event_name == 'workflow_dispatch' ||
               steps.changes.outputs.prometheus-config == 'true' ||
-              steps.changes.outputs.prometheus-rules == 'true' }}
+              steps.changes.outputs.prometheus-rules == 'true' ||
+              steps.changes.outputs.web-configs == 'true' }}
         run: sudo ./scripts/install-prom.sh "${PROMETHEUS_VERSION}" amd64 prometheus
       - name: Install amtool
         if: >-
@@ -56,6 +61,21 @@ jobs:
       - name: Validate Prometheus rule files
         if: ${{ steps.changes.outputs.prometheus-rules == 'true' || github.event_name == 'workflow_dispatch' }}
         run: promtool check rules prometheus/rules/*.y*ml
+      # promtool parses the hash and loads the certificate files, so both need test values
+      - name: Validate web configs
+        if: ${{ steps.changes.outputs.web-configs == 'true' || github.event_name == 'workflow_dispatch' }}
+        run: |
+          dir=$PWD/build/web-check
+          mkdir -p "$dir"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=ci" \
+            -keyout "$dir/tls.key" -out "$dir/tls.crt"
+          cp "$dir/tls.crt" "$dir/ca.crt"
+          hash=$(htpasswd -nbB admin dummy | cut -d: -f2)
+          for file in */*-web.yml; do
+            sed -e "s#<bcrypt_hash>#$hash#" -e "s#/etc/[a-z_]*/certs#$dir#" \
+              "$file" > "$dir/$(basename "$file")"
+          done
+          promtool check web-config "$dir"/*.yml
       - name: Validate Alertmanager configuration
         if: ${{ steps.changes.outputs.alertmanager-config == 'true' || github.event_name == 'workflow_dispatch' }}
         run: amtool check-config alertmanager/alertmanager.y*ml

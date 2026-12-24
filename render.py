@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
+#
+# Render the cloud-init templates in templates/ into build/, inserting
+# bcrypt hashes of the passwords in certs/secrets/ into the web configs.
+# Requires .env.tg and the passwords (run gen-creds.sh first).
+# usage: ./render.py (requires python virtual env with requirements.txt installed)
 
 from pathlib import Path
+import bcrypt
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 root = Path(__file__).parent
@@ -12,7 +18,29 @@ env = Environment(
     lstrip_blocks=True,
     keep_trailing_newline=True,
 )
-env.globals["read"] = lambda p: (root / p).read_text(encoding="utf-8")
+
+
+def read(path):
+    return (root / path).read_text(encoding="utf-8")
+
+
+def web_config(path, name):
+    """Return a web config with its placeholder replaced by the hash of password <name>."""
+    text = read(path)
+    secret = root / "certs/secrets" / name
+    if not secret.is_file():
+        raise SystemExit(f"render.py: no password for {name}, run ./scripts/gen-creds.sh first")
+    password = secret.read_text(encoding="utf-8").strip()
+    if "<bcrypt_hash>" not in text:
+        raise ValueError(f"no <bcrypt_hash> placeholder in {path}")
+    if not password:
+        raise ValueError(f"certs/secrets/{name} is empty")
+    password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    return text.replace("<bcrypt_hash>", password_hash)
+
+
+env.globals["read"] = read
+env.globals["web_config"] = web_config
 
 out_dir = root / "build"
 out_dir.mkdir(exist_ok=True)

@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 #
-# Create credentials that stay on host machine: the root CA, the
-# passwords, and the bcrypt hashes in each service's web config.
+# Create credentials that stay on host machine: the root CA and the
+# passwords. render.py hashes the passwords for the web configs.
 # Safe to rerun: an existing root CA or password is never replaced. To replace
-# a password, delete its file in certs/secrets/ and run this script again.
-# usage: ./scripts/gen-creds.sh (requires python virtual env with bcrypt installed)
+# a password, delete its file in certs/secrets/ and run this script again,
+# then ./render.py.
+# usage: ./scripts/gen-creds.sh
 
 readonly ca_days=3650
 readonly password_bytes=24
@@ -15,9 +16,7 @@ readonly password_files=(node-exporter prometheus-admin alertmanager-admin grafa
 root=$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")
 ca_dir=$root/certs/ca
 secrets_dir=$root/certs/secrets
-python=$root/.venv/bin/python
-hash_script=$root/scripts/hash-password.py
-readonly root ca_dir secrets_dir python hash_script
+readonly root ca_dir secrets_dir
 
 die() {
 	echo "gen-creds.sh: $*" >&2
@@ -26,8 +25,6 @@ die() {
 
 deps() {
 	command -v openssl >/dev/null || die "openssl not found"
-	[[ -x $python ]] || die "$python virtual env is not found"
-	"$python" -c 'import bcrypt' 2>/dev/null || die "bcrypt is missing, run: $python -m pip install -r requirements.txt"
 }
 
 # Root CA. Created once. Its key never leaves the host.
@@ -81,31 +78,6 @@ gen_pass() {
 	done
 }
 
-# A password reaches the helper through stdin, never as an argument.
-bcrypt_hash() {
-	"$python" "$hash_script" <"$secrets_dir/$1"
-}
-
-# Refreshes the bcrypt hash value in a service's web config, in place.
-# The value is the "<bcrypt_hash>" placeholder until the first run, and an
-# actual hash afterwards; every run writes the hash of the current password.
-fill_web_conf() {
-	local src=$1 hash=$2 re='<bcrypt_hash>|[$]2[aby][$][0-9]{2}[$][./A-Za-z0-9]{53}'
-
-	[[ -r $src ]] || die "web config not found: ${src#"$root"/}"
-	grep -Eq "$re" "$src" || die "no <bcrypt_hash> placeholder or hash value in ${src#"$root"/}"
-	sed -i '' -E "s#${re}#${hash}#" "$src"
-}
-
-# Web configs. Refreshed in their respective dirs on every run,
-# because the hash depends on the passwords.
-gen_web_confs() {
-	fill_web_conf "$root/prometheus/prometheus-web.yml" "$(bcrypt_hash prometheus-admin)"
-	fill_web_conf "$root/alertmanager/alertmanager-web.yml" "$(bcrypt_hash alertmanager-admin)"
-	fill_web_conf "$root/node_exporter/node_exporter-web.yml" "$(bcrypt_hash node-exporter)"
-	echo "refreshed 3 web configs"
-}
-
 main() {
 	# strict mode only for the executing run
 	set -euo pipefail
@@ -116,7 +88,6 @@ main() {
 	deps
 	gen_root_ca
 	gen_pass
-	gen_web_confs
 }
 
 # run main only when executed

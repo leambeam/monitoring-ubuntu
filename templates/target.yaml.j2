@@ -17,6 +17,13 @@ write_files:
   content: |
 {{ read("node_exporter/node_exporter.service") | indent(4, true) }}
 
+- path: /etc/node_exporter/web.yml
+  defer: true
+  permissions: '0o640'
+  owner: root:node_exporter
+  content: |
+{{ web_config("node_exporter/node_exporter-web.yml", "node-exporter") | indent(4, true) }}
+
 - path: /usr/local/sbin/install-prom
   permissions: '0755'
   content: |
