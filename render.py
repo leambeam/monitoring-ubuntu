@@ -44,6 +44,7 @@ env.globals["web_config"] = web_config
 
 out_dir = root / "build"
 out_dir.mkdir(exist_ok=True)
+out_dir.chmod(0o700, follow_symlinks=False)
 template_dir = root / "templates"
 
 for template in template_dir.glob("*.j2"):
