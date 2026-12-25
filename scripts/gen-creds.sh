@@ -1,22 +1,33 @@
 #!/usr/bin/env bash
 #
-# Create credentials that stay on host machine: the root CA and the
-# passwords. render.py hashes the passwords for the web configs.
-# Safe to rerun: an existing root CA or password is never replaced. To replace
-# a password, delete its file in certs/secrets/ and run this script again,
-# then ./render.py.
-# usage: ./scripts/gen-creds.sh
+# Create the root CA, the TLS certificates of the services and the passwords.
+# Safe to rerun: an existing root CA or password is never replaced, and a
+# certificate only when it expires within 30 days, unless a flag asks for it.
+# Run ./render.py afterwards. Requires OpenSSL 3 or newer, (LibreSSL won't work).
+# usage: ./scripts/gen-creds.sh [--renew-certs] [--new-password NAME]...
 
 readonly ca_days=3650
+readonly cert_days=365
+readonly renew_days=30
 readonly password_bytes=24
 readonly password_files=(node-exporter prometheus-admin alertmanager-admin grafana-admin)
+readonly monitor_sans=DNS:monitor.local,IP:127.0.0.1
+# name|usage|SANs; both targets share target.yaml, so they share a certificate
+readonly certs=(
+	"prometheus|serverAuth|$monitor_sans"
+	"prometheus-client|clientAuth|DNS:prometheus-client"
+	"alertmanager|serverAuth|$monitor_sans"
+	"grafana|serverAuth|$monitor_sans"
+	"node-exporter|serverAuth|DNS:target-1.local,DNS:target-2.local"
+)
 
 # readlink resolves the original script location if the script is symlinked;
 # nested dirname goes from monitoring-ubuntu/scripts to monitoring-ubuntu
 root=$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")
 ca_dir=$root/certs/ca
 secrets_dir=$root/certs/secrets
-readonly root ca_dir secrets_dir
+tls_dir=$root/certs/tls
+readonly root ca_dir secrets_dir tls_dir
 
 die() {
 	echo "gen-creds.sh: $*" >&2
@@ -31,16 +42,46 @@ gen_root_ca() {
 		[[ -f "$ca_dir/ca.key" && -f "$ca_dir/ca.crt" ]] || die "certs/ca is incomplete, delete both files to create a new root CA"
 		echo "kept root CA"
 	else
-		openssl ecparam -name prime256v1 -genkey -out "$ca_dir/ca.key"
-		openssl req -x509 -new -key "$ca_dir/ca.key" -sha256 -days "$ca_days" \
-			-subj "/CN=monitoring lab root CA" -out "$ca_dir/ca.crt" \
+		openssl req -x509 -new -sha256 -days "$ca_days" -subj "/CN=monitoring lab root CA" \
+			-newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -keyout "$ca_dir/ca.key" \
 			-addext basicConstraints=critical,CA:true \
 			-addext keyUsage=critical,keyCertSign,cRLSign \
-			-addext subjectKeyIdentifier=hash
+			-addext subjectKeyIdentifier=hash \
+			-out "$ca_dir/ca.crt"
 		grep -q 'CA:TRUE' < <(openssl x509 -in "$ca_dir/ca.crt" -noout -text) || die "the new root certificate is not a CA"
 		expires=$(openssl x509 -in "$ca_dir/ca.crt" -noout -enddate)
 		echo "created root CA, valid until ${expires#notAfter=}"
 	fi
+}
+
+# Service certificates, one folder each with tls.key and tls.crt. Kept while
+# they are signed by the root CA and valid for more than 30 days.
+gen_certs() {
+	local row name usage sans dir renew_time
+
+	renew_time=$(($(date +%s) + renew_days * 86400))
+	for row in "${certs[@]}"; do
+		IFS='|' read -r name usage sans <<<"$row"
+		dir=$tls_dir/$name
+
+		if [[ -z $renew_certs && -f "$dir/tls.key" ]] &&
+			openssl verify -CAfile "$ca_dir/ca.crt" -attime "$renew_time" "$dir/tls.crt" &>/dev/null; then
+			echo "kept certificate for $name"
+			continue
+		fi
+
+		mkdir -p "$dir"
+		rm -f "$dir/tls.crt" # if signing fails, the next run must not keep it with the new key
+		openssl req -x509 -new -sha256 -days "$cert_days" -subj "/CN=monitoring" \
+			-newkey ec -pkeyopt ec_paramgen_curve:P-256 -noenc -keyout "$dir/tls.key" \
+			-CA "$ca_dir/ca.crt" -CAkey "$ca_dir/ca.key" \
+			-addext basicConstraints=critical,CA:false \
+			-addext keyUsage=critical,digitalSignature \
+			-addext "extendedKeyUsage=$usage" \
+			-addext "subjectAltName=$sans" \
+			-out "$dir/tls.crt" || die "could not sign the certificate for $name"
+		echo "created certificate for $name"
+	done
 }
 
 # Passwords. Created once, one file each, with no trailing newline.
@@ -49,28 +90,26 @@ gen_pass() {
 	local name pass pass2
 
 	for name in "${password_files[@]}"; do
-		if [[ -f "$secrets_dir/$name" ]]; then
+		if [[ -f "$secrets_dir/$name" && $new_passwords != *" $name "* ]]; then
 			echo "kept password for $name"
 			continue
 		fi
 
+		# read -s leaves the cursor on the prompt line, so the result is printed next to it
 		while true; do
-			read -rsp "Enter password for $name (empty generates random): " pass
-			printf '\n' # read -s leaves the terminal without a newline
-
+			read -rsp "Password for $name (empty generates random): " pass
 			if [[ -z $pass ]]; then
 				pass=$(openssl rand -hex "$password_bytes")
+				echo "generated"
 				break
 			fi
 
-			read -rsp "Re-enter to confirm: " pass2
-			printf '\n'
-			[[ $pass == "$pass2" ]] && break
-			echo "passwords do not match; try again" >&2
+			read -rsp "repeat: " pass2
+			[[ $pass == "$pass2" ]] && echo "ok" && break
+			echo "no match, try again"
 		done
 
 		printf '%s' "$pass" >"$secrets_dir/$name"
-		echo "made a password for $name"
 	done
 }
 
@@ -80,13 +119,28 @@ main() {
 	# 0600 (rw) for files, 0700 (rwx) for directories; applies to all files generated by this script
 	umask 077
 
-	mkdir -p "$ca_dir" "$secrets_dir"
+	renew_certs="" new_passwords=" "
+	while (($# > 0)); do
+		case $1 in
+		--renew-certs) renew_certs=1 ;;
+		--new-password)
+			[[ " ${password_files[*]} " == *" ${2:-} "* ]] || die "NAME must be one of: ${password_files[*]}"
+			new_passwords+="$2 "
+			shift # skip name
+			;;
+		*) die "usage: $0 [--renew-certs] [--new-password NAME]..." ;;
+		esac
+		shift
+	done
+
 	command -v openssl >/dev/null || die "openssl not found"
+	mkdir -p "$ca_dir" "$secrets_dir"
 	gen_root_ca
+	gen_certs
 	gen_pass
 }
 
 # run main only when executed
 if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
-	main
+	main "$@"
 fi
