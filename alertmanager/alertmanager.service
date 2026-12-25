@@ -12,8 +12,6 @@ ExecStart=/usr/local/bin/alertmanager \
     --web.config.file=/etc/alertmanager/web.yml \
     --storage.path=/var/lib/alertmanager
 Restart=on-failure
-# keep retrying until the TLS certificate is installed
-RestartSec=10
 
 [Install]
 WantedBy=multi-user.target

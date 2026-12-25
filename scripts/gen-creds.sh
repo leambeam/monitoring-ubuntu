@@ -106,8 +106,8 @@ gen_pass() {
 
 			read -rsp "repeat: " pass2
 			[[ $pass == "$pass2" ]] && echo "ok" && break
-			echo "no match, try again"
-		done >&2 # like the prompts of read -p
+			echo "no match, try again" >&2
+		done
 
 		printf '%s' "$pass" >"$secrets_dir/$name"
 	done

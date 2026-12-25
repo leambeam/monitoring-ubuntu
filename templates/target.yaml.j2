@@ -24,6 +24,21 @@ write_files:
   content: |
 {{ web_config("node_exporter/node_exporter-web.yml", "node-exporter") | indent(4, true) }}
 
+- path: /etc/node_exporter/certs/ca.crt
+  content: |
+{{ read("certs/ca/ca.crt") | indent(4, true) }}
+
+- path: /etc/node_exporter/certs/tls.crt
+  content: |
+{{ read("certs/tls/node-exporter/tls.crt") | indent(4, true) }}
+
+- path: /etc/node_exporter/certs/tls.key
+  defer: true
+  permissions: '0o640'
+  owner: root:node_exporter
+  content: |
+{{ read("certs/tls/node-exporter/tls.key") | indent(4, true) }}
+
 - path: /usr/local/sbin/install-prom
   permissions: '0755'
   content: |
