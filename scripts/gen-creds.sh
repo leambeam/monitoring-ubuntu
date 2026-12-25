@@ -24,10 +24,10 @@ readonly certs=(
 # readlink resolves the original script location if the script is symlinked;
 # nested dirname goes from monitoring-ubuntu/scripts to monitoring-ubuntu
 root=$(dirname "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")")
-ca_dir=$root/certs/ca
-secrets_dir=$root/certs/secrets
-tls_dir=$root/certs/tls
-readonly root ca_dir secrets_dir tls_dir
+readonly root # SC2155
+readonly ca_dir=$root/certs/ca
+readonly secrets_dir=$root/certs/secrets
+readonly tls_dir=$root/certs/tls
 
 die() {
 	echo "gen-creds.sh: $*" >&2
@@ -54,8 +54,8 @@ gen_root_ca() {
 	fi
 }
 
-# Service certificates, one folder each with tls.key and tls.crt. Kept while
-# they are signed by the root CA and valid for more than 30 days.
+# Service certificates, one directory each with tls.key and tls.crt.
+# Kept while they are signed by the root CA and valid for more than 30 days.
 gen_certs() {
 	local row name usage sans dir renew_time
 
@@ -107,7 +107,7 @@ gen_pass() {
 			read -rsp "repeat: " pass2
 			[[ $pass == "$pass2" ]] && echo "ok" && break
 			echo "no match, try again"
-		done
+		done >&2 # like the prompts of read -p
 
 		printf '%s' "$pass" >"$secrets_dir/$name"
 	done
