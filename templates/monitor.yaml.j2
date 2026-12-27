@@ -58,7 +58,7 @@ write_files:
   content: |
 {{ web_config("alertmanager/alertmanager-web.yml", "alertmanager-admin") | indent(4, true) }}
 
-- path: /etc/prometheus/certs/ca.crt
+- path: /etc/monitoring/ca.crt
   content: |
 {{ read("certs/ca/ca.crt") | indent(4, true) }}
 
@@ -78,8 +78,22 @@ write_files:
   owner: root:{{ group }}
   content: |
 {{ read("certs/tls/" ~ name ~ "/tls.key") | indent(4, true) }}
-
 {% endfor %}
+
+{% for dir, name, group in [
+  ("/etc/prometheus/secrets", "node-exporter", "prometheus"),
+  ("/etc/prometheus/secrets", "alertmanager-admin", "prometheus"),
+  ("/etc/grafana/secrets", "grafana-admin", "root"),
+  ("/etc/grafana/secrets", "prometheus-admin", "root")
+] %}
+- path: {{ dir }}/{{ name }}
+  defer: true
+  permissions: '0o640'
+  owner: root:{{ group }}
+  content: |
+{{ read("certs/secrets/" ~ name) | indent(4, true) }}
+{% endfor %}
+
 # Multipass strips quotes, so 0600 becomes a YAML int and fails the schema, 0o600 stays a string
 - path: /etc/bot/bot-token.txt
   defer: true
@@ -108,6 +122,10 @@ write_files:
   permissions: '0755'
   content: |
 {{ read("scripts/install-grafana.sh") | indent(4, true) }}
+
+- path: /etc/grafana/grafana.ini
+  content: |
+{{ read("grafana/grafana.ini") | indent(4, true) }}
 
 - path: /etc/grafana/provisioning/datasources/prometheus.yaml
   content: |
@@ -173,8 +191,6 @@ runcmd:
 - [/usr/local/sbin/install-prom, 3.15.1, arm64, prometheus]
 - [/usr/local/sbin/install-prom, 0.35.0, arm64, alertmanager]
 - /usr/local/sbin/install-grafana 13.3.0 40412481033 arm64
-# the grafana group only exists once the package is installed
-- [chgrp, grafana, /etc/grafana/certs/tls.key]
 - install -d -o grafana -g grafana -m 0755 /var/lib/grafana/dashboards
 - [wget, -q, -O, /var/lib/grafana/dashboards/node-exporter-full.json, https://grafana.com/api/dashboards/1860/revisions/46/download]
 - [systemctl, daemon-reload]

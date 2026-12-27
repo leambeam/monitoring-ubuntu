@@ -3,13 +3,19 @@ apiVersion: 1
 prune: true
 
 datasources:
-- name: Prometheus
-  uid: prometheus
-  type: prometheus
-  access: proxy
-  url: http://127.0.0.1:9090
-  jsonData:
-    prometheusType: Prometheus
-    prometheusVersion: "3.15.1"
-  isDefault: true
-  editable: false
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: https://127.0.0.1:9090
+    basicAuth: true # creds for outgoing connections to Prometheus
+    basicAuthUser: admin
+    jsonData:
+      prometheusType: Prometheus
+      prometheusVersion: "3.15.1"
+      tlsAuthWithCACert: true # verify the Prometheus certificate
+    secureJsonData:
+      basicAuthPassword: $__file{/etc/grafana/secrets/prometheus-admin}
+      tlsCACert: $__file{/etc/monitoring/ca.crt}
+    isDefault: true
+    editable: false

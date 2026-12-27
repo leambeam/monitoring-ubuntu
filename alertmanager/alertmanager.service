@@ -10,7 +10,9 @@ StateDirectory=alertmanager
 ExecStart=/usr/local/bin/alertmanager \
     --config.file=/etc/alertmanager/alertmanager.yml \
     --web.config.file=/etc/alertmanager/web.yml \
-    --storage.path=/var/lib/alertmanager
+    --storage.path=/var/lib/alertmanager \
+    # disable High Availability mode, which would open port 9094
+    --cluster.listen-address=
 Restart=on-failure
 
 [Install]

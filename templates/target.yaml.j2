@@ -24,7 +24,7 @@ write_files:
   content: |
 {{ web_config("node_exporter/node_exporter-web.yml", "node-exporter") | indent(4, true) }}
 
-- path: /etc/node_exporter/certs/ca.crt
+- path: /etc/monitoring/ca.crt
   content: |
 {{ read("certs/ca/ca.crt") | indent(4, true) }}
 
@@ -82,4 +82,5 @@ runcmd:
 - [/usr/local/sbin/install-prom, 1.12.1, arm64, node_exporter]
 - [systemctl, daemon-reload]
 - [systemctl, enable, --now, node_exporter]
-- [systemctl, start, stress_test]
+# --no-block: don't wait for stress_test, it only starts after cloud-init finishes
+- [systemctl, start, --no-block, stress_test]

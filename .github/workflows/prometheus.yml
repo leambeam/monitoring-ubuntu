@@ -72,7 +72,7 @@ jobs:
           cp "$dir/tls.crt" "$dir/ca.crt"
           hash=$(htpasswd -nbB admin dummy | cut -d: -f2)
           for file in */*-web.yml; do
-            sed -e "s#<bcrypt_hash>#$hash#" -e "s#/etc/[a-z_]*/certs#$dir#" \
+            sed -e "s#<bcrypt_hash>#$hash#" -e "s#/etc/[a-z_]*/certs#$dir#" -e "s#/etc/monitoring#$dir#" \
               "$file" > "$dir/$(basename "$file")"
           done
           promtool check web-config "$dir"/*.yml

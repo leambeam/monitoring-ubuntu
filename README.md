@@ -53,6 +53,6 @@ A monitoring lab on Ubuntu virtual machines. One VM runs Prometheus, Alertmanage
    |---|---|---|
    | Prometheus | `https://monitor.local:9090` | `admin`, password in `certs/secrets/prometheus-admin` |
    | Alertmanager | `https://monitor.local:9093` | `admin`, password in `certs/secrets/alertmanager-admin` |
-   | Grafana | `http://monitor.local:3000` | `admin`, password `admin` |
+   | Grafana | `https://monitor.local:3000` | `admin`, password in `certs/secrets/grafana-admin` |
 
    The browser shows a certificate warning until you trust `certs/ca/ca.crt`.
