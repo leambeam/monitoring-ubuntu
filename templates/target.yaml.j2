@@ -78,6 +78,10 @@ write_files:
     bind M-F nextword main
 
 runcmd:
+# mDNS (5353/udp) is already allowed by ufw's default rules
+- [systemctl enable --now ufw]
+- ufw allow 22,9100/tcp
+- [ufw, enable]
 - [systemctl, enable, --now, avahi-daemon]
 - [/usr/local/sbin/install-prom, 1.12.1, arm64, node_exporter]
 - [systemctl, daemon-reload]
