@@ -28,7 +28,7 @@ jobs:
           cache: "pip"
       - name: Add test .env file
         shell: bash
-        run: echo -e "123\n123" > .env.tg
+        run: cp .env.example .env.tg
       - name: Add test passwords and certificates
         run: |
           mkdir -p certs/secrets

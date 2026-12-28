@@ -20,11 +20,10 @@ A monitoring lab on Ubuntu virtual machines. One VM runs Prometheus, Alertmanage
    pip install -r requirements.txt
    ```
 
-2. Create `.env.tg` in the root of the repository. Put the bot token on the first line and the chat ID on the second:
+2. Copy the example file, then replace the placeholders with your bot token and chat ID:
 
-   ```
-   <bot_token>
-   <chat_id>
+   ```bash
+   cp .env.example .env.tg
    ```
 
 3. Create the root CA, certificates and passwords. Press Enter at a prompt to generate a random password:
