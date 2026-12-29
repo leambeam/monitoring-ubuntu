@@ -79,7 +79,7 @@ write_files:
 
 runcmd:
 # mDNS (5353/udp) is already allowed by ufw's default rules
-- [systemctl enable --now ufw]
+- [systemctl, enable, --now, ufw]
 - ufw allow 22,9100/tcp
 - [ufw, enable]
 - [systemctl, enable, --now, avahi-daemon]

@@ -187,7 +187,7 @@ bootcmd:
 
 runcmd:
 # mDNS (5353/udp) is already allowed by ufw's default rules
-- [systemctl enable --now ufw]
+- [systemctl, enable, --now, ufw]
 - ufw allow 22,3000,9090,9093/tcp
 - [ufw, enable]
 - [systemctl, restart, systemd-resolved]
