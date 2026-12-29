@@ -13,10 +13,15 @@ packages:
 - apt: [avahi-daemon, stress-ng]
 
 write_files:
+
+#### Node Exporter ####
+
 - path: /etc/systemd/system/node_exporter.service
   content: |
 {{ read("node_exporter/node_exporter.service") | indent(4, true) }}
 
+# Multipass strips quotes, so '0640' becomes a YAML int and fails the schema, 0o640 stays a string
+# defer: write_files runs before users and groups are created, so files owned by them must be created later
 - path: /etc/node_exporter/web.yml
   defer: true
   permissions: '0o640'
@@ -24,6 +29,7 @@ write_files:
   content: |
 {{ web_config("node_exporter/node_exporter-web.yml", "node-exporter") | indent(4, true) }}
 
+# Root CA: node_exporter verifies the Prometheus client certificate with it (mTLS)
 - path: /etc/monitoring/ca.crt
   content: |
 {{ read("certs/ca/ca.crt") | indent(4, true) }}
@@ -40,12 +46,14 @@ write_files:
 {{ read("certs/tls/node-exporter/tls.key") | indent(4, true) }}
 
 - path: /usr/local/sbin/install-prom
-  permissions: '0755'
+  permissions: '0o755'
   content: |
 {{ read("scripts/install-prom.sh") | indent(4, true) }}
 
+#### Stress test ####
+
 - path: /usr/local/bin/stress-test
-  permissions: '0755'
+  permissions: '0o755'
   content: |
 {{ read("scripts/stress-test.sh") | indent(4, true) }}
 
@@ -53,10 +61,14 @@ write_files:
   content: |
 {{ read("node_exporter/stress_test.service") | indent(4, true) }}
 
+#### Misc ####
+
+# Step the clock whenever it is off by more than 1 second, not only at boot (e.g., after a VM suspend)
 - path: /etc/chrony/conf.d/makestep.conf
   content: |
     makestep 1.0 -1
 
+# Show the status of the cloud-init on the first login
 - path: /etc/profile.d/cloud_init_status.sh
   content: |
     if [ -f "/home/ubuntu/.not_logged_in_yet" ]; then
@@ -79,12 +91,12 @@ write_files:
 
 runcmd:
 # mDNS (5353/udp) is already allowed by ufw's default rules
-- [systemctl, enable, --now, ufw]
+- systemctl enable --now ufw
 - ufw allow 22,9100/tcp
-- [ufw, enable]
-- [systemctl, enable, --now, avahi-daemon]
-- [/usr/local/sbin/install-prom, 1.12.1, arm64, node_exporter]
-- [systemctl, daemon-reload]
-- [systemctl, enable, --now, node_exporter]
+- ufw enable
+- systemctl enable --now avahi-daemon
+- /usr/local/sbin/install-prom 1.12.1 arm64 node_exporter
+- systemctl daemon-reload
+- systemctl enable --now node_exporter
 # --no-block: don't wait for stress_test, it only starts after cloud-init finishes
-- [systemctl, start, --no-block, stress_test]
+- systemctl start --no-block stress_test

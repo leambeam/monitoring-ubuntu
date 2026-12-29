@@ -1,5 +1,26 @@
 #cloud-config
 
+# write content to path, readable only by root and the group
+{% macro private_file(path, content, group) %}
+- path: {{ path }}
+  # write_files runs before users and groups are created, so files owned by them must be created later
+  defer: true
+  # Multipass strips quotes, so '0640' becomes a YAML int and fails the schema, 0o640 stays a string
+  permissions: '0o640'
+  owner: root:{{ group }}
+  content: |
+{{ content | indent(4, true) }}
+{% endmacro %}
+
+# write the certificate and private key from certs/tls/<name> to dir; cert is 0644 and key is 0640
+{% macro tls_pair(dir, name, group) %}
+- path: {{ dir }}/tls.crt
+  content: |
+{{ read("certs/tls/" ~ name ~ "/tls.crt") | indent(4, true) }}
+
+{{ private_file(dir ~ "/tls.key", read("certs/tls/" ~ name ~ "/tls.key"), group=group) }}
+{% endmacro %}
+
 users:
 - name: ubuntu
   # yaml-language-server-disable Array
@@ -13,10 +34,22 @@ users:
   no_create_home: true
   shell: /usr/sbin/nologin
 
-packages:
-- apt: [tree]
-
 write_files:
+
+#### Shared ####
+
+# Root CA: Prometheus verifies node_exporter and Alertmanager with it, Grafana verifies Prometheus
+- path: /etc/monitoring/ca.crt
+  content: |
+{{ read("certs/ca/ca.crt") | indent(4, true) }}
+
+- path: /usr/local/sbin/install-prom
+  permissions: '0o755'
+  content: |
+{{ read("scripts/install-prom.sh") | indent(4, true) }}
+
+#### Prometheus ####
+
 - path: /etc/systemd/system/prometheus.service
   content: |
 {{ read("prometheus/prometheus.service") | indent(4, true) }}
@@ -36,12 +69,18 @@ write_files:
   content: |
 {{ read("prometheus/targets/targets.yml") | indent(4, true) }}
 
-- path: /etc/prometheus/web.yml
-  defer: true
-  permissions: '0o640'
-  owner: root:prometheus
-  content: |
-{{ web_config("prometheus/prometheus-web.yml", "prometheus-admin") | indent(4, true) }}
+{{ private_file("/etc/prometheus/web.yml", web_config("prometheus/prometheus-web.yml", "prometheus-admin"), group="prometheus") }}
+
+{{ tls_pair("/etc/prometheus/server-certs", name="prometheus", group="prometheus") }}
+
+# Presented to node_exporter, which requires a client certificate (mTLS)
+{{ tls_pair("/etc/prometheus/client-certs", name="prometheus-client", group="prometheus") }}
+
+# Passwords for outgoing connections to node_exporter and Alertmanager
+{{ private_file("/etc/prometheus/secrets/node-exporter", read("certs/secrets/node-exporter"), group="prometheus") }}
+{{ private_file("/etc/prometheus/secrets/alertmanager-admin", read("certs/secrets/alertmanager-admin"), group="prometheus") }}
+
+#### Alertmanager ####
 
 - path: /etc/systemd/system/alertmanager.service
   content: |
@@ -51,75 +90,24 @@ write_files:
   content: |
 {{ read("alertmanager/alertmanager.yml") | indent(4, true) }}
 
-- path: /etc/alertmanager/web.yml
-  defer: true
-  permissions: '0o640'
-  owner: root:alertmanager
-  content: |
-{{ web_config("alertmanager/alertmanager-web.yml", "alertmanager-admin") | indent(4, true) }}
-
-- path: /etc/monitoring/ca.crt
-  content: |
-{{ read("certs/ca/ca.crt") | indent(4, true) }}
-
-{% for dir, name, group in [
-  ("/etc/prometheus/certs", "prometheus", "prometheus"),
-  ("/etc/prometheus/client-certs", "prometheus-client", "prometheus"),
-  ("/etc/alertmanager/certs", "alertmanager", "alertmanager"),
-  ("/etc/grafana/certs", "grafana", "root")
-] %}
-- path: {{ dir }}/tls.crt
-  content: |
-{{ read("certs/tls/" ~ name ~ "/tls.crt") | indent(4, true) }}
-
-- path: {{ dir }}/tls.key
-  defer: true
-  permissions: '0o640'
-  owner: root:{{ group }}
-  content: |
-{{ read("certs/tls/" ~ name ~ "/tls.key") | indent(4, true) }}
-{% endfor %}
-
-{% for dir, name, group in [
-  ("/etc/prometheus/secrets", "node-exporter", "prometheus"),
-  ("/etc/prometheus/secrets", "alertmanager-admin", "prometheus"),
-  ("/etc/grafana/secrets", "grafana-admin", "root"),
-  ("/etc/grafana/secrets", "prometheus-admin", "root")
-] %}
-- path: {{ dir }}/{{ name }}
-  defer: true
-  permissions: '0o640'
-  owner: root:{{ group }}
-  content: |
-{{ read("certs/secrets/" ~ name) | indent(4, true) }}
-{% endfor %}
-
-# Multipass strips quotes, so 0600 becomes a YAML int and fails the schema, 0o600 stays a string
-- path: /etc/bot/bot-token.txt
-  defer: true
-  permissions: '0o640'
-  owner: root:alertmanager
-  content: |
-{{ read(".env.tg").splitlines()[0].strip() | indent(4, true) }}
-
-- path: /etc/bot/chat-id.txt
-  defer: true
-  permissions: '0o640'
-  owner: root:alertmanager
-  content: |
-{{ read(".env.tg").splitlines()[1].strip() | indent(4, true) }}
-
 - path: /etc/alertmanager/templates/telegram.tmpl
   content: |
 {{ read ("alertmanager/templates/telegram.tmpl") | indent(4, true) }}
 
-- path: /usr/local/sbin/install-prom
-  permissions: '0755'
-  content: |
-{{ read("scripts/install-prom.sh") | indent(4, true) }}
+{{ private_file("/etc/alertmanager/web.yml", web_config("alertmanager/alertmanager-web.yml", "alertmanager-admin"), group="alertmanager") }}
+
+{{ tls_pair("/etc/alertmanager/certs", name="alertmanager", group="alertmanager") }}
+
+#### Telegram ####
+
+{{ private_file("/etc/alertmanager/secrets/bot-token.txt", read(".env.tg").splitlines()[0].strip(), group="alertmanager") }}
+
+{{ private_file("/etc/alertmanager/secrets/chat-id.txt", read(".env.tg").splitlines()[1].strip(), group="alertmanager") }}
+
+#### Grafana ####
 
 - path: /usr/local/sbin/install-grafana
-  permissions: '0755'
+  permissions: '0o755'
   content: |
 {{ read("scripts/install-grafana.sh") | indent(4, true) }}
 
@@ -134,6 +122,13 @@ write_files:
 - path: /etc/grafana/provisioning/dashboards/default.yaml
   content: |
 {{ read("grafana/provisioning/dashboards/default.yaml") | indent(4, true) }}
+
+# The Grafana package changes the group of /etc/grafana to grafana on install, so root is fine here
+{{ tls_pair("/etc/grafana/certs", name="grafana", group="root") }}
+{{ private_file("/etc/grafana/secrets/grafana-admin", read("certs/secrets/grafana-admin"), group="root") }}
+{{ private_file("/etc/grafana/secrets/prometheus-admin", read("certs/secrets/prometheus-admin"), group="root") }}
+
+#### Misc ####
 
 # Prometheus resolves via the systemd-resolved, not NSS/avahi, so resolved must do mDNS for target.local
 # lookups + announcing this host as monitor.local
@@ -153,10 +148,12 @@ write_files:
     [Network]
     MulticastDNS=yes
 
+# Step the clock whenever it is off by more than 1 second, not only at boot (e.g., after a VM suspend)
 - path: /etc/chrony/conf.d/makestep.conf
   content: |
     makestep 1.0 -1
 
+# Show the status of the cloud-init on the first login
 - path: /etc/profile.d/cloud_init_status.sh
   content: |
     if [ -f "/home/ubuntu/.not_logged_in_yet" ]; then
@@ -187,15 +184,17 @@ bootcmd:
 
 runcmd:
 # mDNS (5353/udp) is already allowed by ufw's default rules
-- [systemctl, enable, --now, ufw]
+- systemctl enable --now ufw
 - ufw allow 22,3000,9090,9093/tcp
-- [ufw, enable]
-- [systemctl, restart, systemd-resolved]
-- [networkctl, reload]
-- [/usr/local/sbin/install-prom, 3.15.1, arm64, prometheus]
-- [/usr/local/sbin/install-prom, 0.35.0, arm64, alertmanager]
+- ufw enable
+- systemctl restart systemd-resolved
+- networkctl reload
+- /usr/local/sbin/install-prom 3.15.1 arm64 prometheus
+- /usr/local/sbin/install-prom 0.35.0 arm64 alertmanager
 - /usr/local/sbin/install-grafana 13.3.0 40412481033 arm64
+# Must run after install-grafana, which resets the directories in /etc/grafana to 0755
+- chmod 0750 /etc/prometheus/secrets /etc/alertmanager/secrets /etc/grafana/secrets
 - install -d -o grafana -g grafana -m 0755 /var/lib/grafana/dashboards
-- [wget, -q, -O, /var/lib/grafana/dashboards/node-exporter-full.json, https://grafana.com/api/dashboards/1860/revisions/46/download]
-- [systemctl, daemon-reload]
-- [systemctl, --now, enable, prometheus, grafana-server, alertmanager]
+- wget -q -O /var/lib/grafana/dashboards/node-exporter-full.json https://grafana.com/api/dashboards/1860/revisions/46/download
+- systemctl daemon-reload
+- systemctl --now enable prometheus grafana-server alertmanager

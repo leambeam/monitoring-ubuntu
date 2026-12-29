@@ -11,6 +11,6 @@ templates:
 receivers:
   - name: "telegram"
     telegram_configs:
-      - bot_token_file: /etc/bot/bot-token.txt
-        chat_id_file: /etc/bot/chat-id.txt
+      - bot_token_file: /etc/alertmanager/secrets/bot-token.txt
+        chat_id_file: /etc/alertmanager/secrets/chat-id.txt
         message: '{{ template "telegram.message" . }}'
