@@ -36,6 +36,13 @@ write_files:
   content: |
 {{ read("prometheus/targets/targets.yml") | indent(4, true) }}
 
+- path: /etc/prometheus/web.yml
+  defer: true
+  permissions: '0o640'
+  owner: root:prometheus
+  content: |
+{{ web_config("prometheus/prometheus-web.yml", "prometheus-admin") | indent(4, true) }}
+
 - path: /etc/systemd/system/alertmanager.service
   content: |
 {{ read("alertmanager/alertmanager.service") | indent(4, true) }}
@@ -43,6 +50,49 @@ write_files:
 - path: /etc/alertmanager/alertmanager.yml
   content: |
 {{ read("alertmanager/alertmanager.yml") | indent(4, true) }}
+
+- path: /etc/alertmanager/web.yml
+  defer: true
+  permissions: '0o640'
+  owner: root:alertmanager
+  content: |
+{{ web_config("alertmanager/alertmanager-web.yml", "alertmanager-admin") | indent(4, true) }}
+
+- path: /etc/monitoring/ca.crt
+  content: |
+{{ read("certs/ca/ca.crt") | indent(4, true) }}
+
+{% for dir, name, group in [
+  ("/etc/prometheus/certs", "prometheus", "prometheus"),
+  ("/etc/prometheus/client-certs", "prometheus-client", "prometheus"),
+  ("/etc/alertmanager/certs", "alertmanager", "alertmanager"),
+  ("/etc/grafana/certs", "grafana", "root")
+] %}
+- path: {{ dir }}/tls.crt
+  content: |
+{{ read("certs/tls/" ~ name ~ "/tls.crt") | indent(4, true) }}
+
+- path: {{ dir }}/tls.key
+  defer: true
+  permissions: '0o640'
+  owner: root:{{ group }}
+  content: |
+{{ read("certs/tls/" ~ name ~ "/tls.key") | indent(4, true) }}
+{% endfor %}
+
+{% for dir, name, group in [
+  ("/etc/prometheus/secrets", "node-exporter", "prometheus"),
+  ("/etc/prometheus/secrets", "alertmanager-admin", "prometheus"),
+  ("/etc/grafana/secrets", "grafana-admin", "root"),
+  ("/etc/grafana/secrets", "prometheus-admin", "root")
+] %}
+- path: {{ dir }}/{{ name }}
+  defer: true
+  permissions: '0o640'
+  owner: root:{{ group }}
+  content: |
+{{ read("certs/secrets/" ~ name) | indent(4, true) }}
+{% endfor %}
 
 # Multipass strips quotes, so 0600 becomes a YAML int and fails the schema, 0o600 stays a string
 - path: /etc/bot/bot-token.txt
@@ -72,6 +122,10 @@ write_files:
   permissions: '0755'
   content: |
 {{ read("scripts/install-grafana.sh") | indent(4, true) }}
+
+- path: /etc/grafana/grafana.ini
+  content: |
+{{ read("grafana/grafana.ini") | indent(4, true) }}
 
 - path: /etc/grafana/provisioning/datasources/prometheus.yaml
   content: |
@@ -132,6 +186,10 @@ bootcmd:
   - netplan apply
 
 runcmd:
+# mDNS (5353/udp) is already allowed by ufw's default rules
+- [systemctl, enable, --now, ufw]
+- ufw allow 22,3000,9090,9093/tcp
+- [ufw, enable]
 - [systemctl, restart, systemd-resolved]
 - [networkctl, reload]
 - [/usr/local/sbin/install-prom, 3.15.1, arm64, prometheus]

@@ -1,0 +1,5 @@
+tls_server_config:
+  cert_file: /etc/prometheus/certs/tls.crt # identify as Prometheus to the clients (Grafana, web)
+  key_file: /etc/prometheus/certs/tls.key # prove ownership of the server certificate
+basic_auth_users: # creds for incoming connections from Grafana and web
+  admin: "<bcrypt_hash>"

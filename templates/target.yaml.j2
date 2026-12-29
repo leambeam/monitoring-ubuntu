@@ -17,6 +17,28 @@ write_files:
   content: |
 {{ read("node_exporter/node_exporter.service") | indent(4, true) }}
 
+- path: /etc/node_exporter/web.yml
+  defer: true
+  permissions: '0o640'
+  owner: root:node_exporter
+  content: |
+{{ web_config("node_exporter/node_exporter-web.yml", "node-exporter") | indent(4, true) }}
+
+- path: /etc/monitoring/ca.crt
+  content: |
+{{ read("certs/ca/ca.crt") | indent(4, true) }}
+
+- path: /etc/node_exporter/certs/tls.crt
+  content: |
+{{ read("certs/tls/node-exporter/tls.crt") | indent(4, true) }}
+
+- path: /etc/node_exporter/certs/tls.key
+  defer: true
+  permissions: '0o640'
+  owner: root:node_exporter
+  content: |
+{{ read("certs/tls/node-exporter/tls.key") | indent(4, true) }}
+
 - path: /usr/local/sbin/install-prom
   permissions: '0755'
   content: |
@@ -56,8 +78,13 @@ write_files:
     bind M-F nextword main
 
 runcmd:
+# mDNS (5353/udp) is already allowed by ufw's default rules
+- [systemctl, enable, --now, ufw]
+- ufw allow 22,9100/tcp
+- [ufw, enable]
 - [systemctl, enable, --now, avahi-daemon]
 - [/usr/local/sbin/install-prom, 1.12.1, arm64, node_exporter]
 - [systemctl, daemon-reload]
 - [systemctl, enable, --now, node_exporter]
-- [systemctl, start, stress_test]
+# --no-block: don't wait for stress_test, it only starts after cloud-init finishes
+- [systemctl, start, --no-block, stress_test]

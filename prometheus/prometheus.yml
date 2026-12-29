@@ -3,6 +3,14 @@ global:
 
 scrape_configs:
   - job_name: node
+    scheme: https
+    tls_config:
+      ca_file: /etc/monitoring/ca.crt # verify the node_exporter certificate
+      cert_file: /etc/prometheus/client-certs/tls.crt # identify as Prometheus to node_exporter
+      key_file: /etc/prometheus/client-certs/tls.key # prove ownership of the client certificate
+    basic_auth: # creds for outgoing connections to node_exporter
+      username: admin
+      password_file: /etc/prometheus/secrets/node-exporter
     file_sd_configs:
       - files: [/etc/prometheus/targets/*.yml]
         refresh_interval: 1m
@@ -12,5 +20,11 @@ rule_files:
 
 alerting:
   alertmanagers:
-    - static_configs:
+    - scheme: https
+      tls_config:
+        ca_file: /etc/monitoring/ca.crt # verify the Alertmanager certificate
+      basic_auth: # creds for outgoing connections to Alertmanager
+        username: admin
+        password_file: /etc/prometheus/secrets/alertmanager-admin
+      static_configs:
         - targets: ["127.0.0.1:9093"]

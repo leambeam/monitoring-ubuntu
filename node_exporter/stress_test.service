@@ -1,7 +1,8 @@
 [Unit]
 Description=Load CPU, memory, and disk to trigger Prometheus alerts
 Requires=node_exporter.service
-After=node_exporter.service
+# cloud-init uses memory while it runs, which would make the memory fill too small
+After=node_exporter.service cloud-final.service
 
 [Service]
 Type=exec

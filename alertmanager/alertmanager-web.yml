@@ -1,0 +1,5 @@
+tls_server_config:
+  cert_file: /etc/alertmanager/certs/tls.crt # identify as Alertmanager to the clients (Prometheus, web)
+  key_file: /etc/alertmanager/certs/tls.key # prove ownership of the server certificate
+basic_auth_users: # creds for incoming connections from Prometheus and web
+  admin: "<bcrypt_hash>"

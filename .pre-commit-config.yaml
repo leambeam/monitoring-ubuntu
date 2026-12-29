@@ -1,0 +1,35 @@
+# Checks the staged files on every commit, in any directory.
+# Requires pre-commit, shfmt and shellcheck. Turn it on once with: pre-commit install
+repos:
+  - repo: local
+    hooks:
+      - id: shfmt
+        name: shfmt
+        entry: shfmt -d
+        language: system
+        types: [shell]
+
+      - id: shellcheck
+        name: shellcheck
+        entry: shellcheck
+        language: system
+        types: [shell]
+
+      - id: bcrypt-hash
+        name: no bcrypt hashes
+        entry: '\$2[abxy]\$\d{2}\$[./A-Za-z0-9]{53}'
+        language: pygrep
+        types: [text]
+
+      - id: telegram-token
+        name: no Telegram bot tokens
+        entry: '(?<!\d)\d{8,12}:[A-Za-z0-9_-]{35}(?![A-Za-z0-9_-])'
+        language: pygrep
+        types: [text]
+
+      # .env.<suffix> + certs/ and build/, but not .env.example
+      - id: secret-files
+        name: no secret files
+        entry: these files contain secrets and must not be committed
+        language: fail
+        files: '(^|/)\.env\.(?!example$)[^/]+$|^(certs|build)/'

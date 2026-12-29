@@ -6,7 +6,8 @@ Wants=network-online.target
 [Service]
 User=node_exporter
 Type=exec
-ExecStart=/usr/local/bin/node_exporter
+ExecStart=/usr/local/bin/node_exporter \
+    --web.config.file=/etc/node_exporter/web.yml
 Restart=on-failure
 
 [Install]
