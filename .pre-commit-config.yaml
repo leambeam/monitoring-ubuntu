@@ -1,6 +1,13 @@
 # Checks the staged files on every commit, in any directory.
 # Requires pre-commit, shfmt and shellcheck. Turn it on once with: pre-commit install
 repos:
+  # Same version as in .github/workflows/yamllint.yml
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.38.0
+    hooks:
+      - id: yamllint
+        args: [--strict]
+
   - repo: local
     hooks:
       - id: shfmt
