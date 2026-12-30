@@ -1,0 +1,20 @@
+extends: default
+
+# skips build/ and .venv/
+ignore-from-file: .gitignore
+
+rules:
+  document-start: disable
+  line-length: disable
+  indentation:
+    spaces: 2
+    # list items may start at the parent's level, if the whole file does it
+    indent-sequences: consistent
+  comments:
+    min-spaces-from-content: 1
+  truthy:
+    # GitHub workflows "on" as a key
+    allowed-values: ['on', 'true', 'false']
+    check-keys: true
+  new-lines:
+    type: unix
